@@ -414,6 +414,8 @@
       }
       try {
         localStorage.setItem('silica_token', token);
+        localStorage.setItem('silica_actor', cleanEmail.includes('suhas') ? 'dev_suhas' : cleanEmail.split('@')[0].replace(/[^a-z0-9_-]/g, '_'));
+        localStorage.setItem('silica_org_id', 'silicatech_c8d665');
         localStorage.setItem('silica_user', cleanEmail);
         localStorage.setItem('silica_name', cleanName);
       } catch (e) {
@@ -478,11 +480,13 @@
           }
 
           if (res.ok && data && data.token) {
-            localStorage.setItem('silica_token', data.token);
+            localStorage.setItem('silica_token', data.actor || data.token);
+            localStorage.setItem('silica_actor', data.actor || data.token);
+            localStorage.setItem('silica_org_id', data.orgId || 'silicatech_c8d665');
             localStorage.setItem('silica_user', data.email || email);
             localStorage.setItem('silica_name', data.name || email.split('@')[0]);
             btn.textContent = 'Redirecting to workspace…';
-            showAlert('Session authenticated. Launching workspace…', false);
+            showAlert('Session authenticated with CheckMate Zero-Trust fleet. Launching workspace…', false);
             setTimeout(function() { window.location.href = 'app.html'; }, 350);
             return;
           }

@@ -67,6 +67,12 @@
         <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
         Artifacts
       </button>
+      <div class="group-label">Security & Access</div>
+      <button class="nav-item" data-view="security" id="nav-item-security">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        Zero-Trust Defense
+        <span class="count" id="nav-sec-count" style="background:rgba(52,211,153,0.12);color:#34D399;border:1px solid rgba(52,211,153,0.25);font-size:9px;font-weight:600;padding:2px 6px;border-radius:4px">RFC 7662</span>
+      </button>
       <div class="group-label">Account</div>
       <button class="nav-item" data-view="settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/></svg>
@@ -107,6 +113,10 @@
     <header class="topbar">
       <div class="crumb" id="crumb"><span>Silica</span><span class="sep">/</span><span class="cur" id="crumb-cur">Workspace</span></div>
       <div class="spacer"></div>
+      <div class="sec-badge" id="top-sec-badge" onclick="go('security')" title="CheckMate Zero-Trust Guard: Click to inspect" style="cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:20px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.25);font-family:var(--mono);font-size:11px;color:#34D399;margin-right:12px;transition:all 0.25s">
+        <span id="top-sec-dot" style="width:7px;height:7px;border-radius:50%;background:#34D399;box-shadow:0 0 8px #34D399"></span>
+        <span id="top-sec-text" style="font-weight:600;letter-spacing:0.04em">CHECKMATE: ACTIVE</span>
+      </div>
       <div class="run-pill" id="run-pill"><span class="d"></span><span id="run-pill-text">No active run</span></div>
       <button class="btn sm" id="top-new">+ New Design</button>
     </header>
@@ -115,6 +125,26 @@
 </div>
 
 <div class="toast" id="toast"><div class="t-t" id="toast-t">Notice</div><div id="toast-b"></div></div>
+
+<!-- CheckMate Zero-Trust Lockout Quarantine Modal -->
+<div id="security-lockout-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);z-index:99999;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#0F0F12;border:1px solid rgba(239,68,68,0.4);box-shadow:0 0 40px rgba(239,68,68,0.25);border-radius:14px;max-width:540px;width:100%;padding:32px;text-align:center;color:#F3F4F6">
+    <div style="width:58px;height:58px;border-radius:50%;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;color:#EF4444;font-size:26px">⛔</div>
+    <h2 style="font-size:20px;font-weight:700;letter-spacing:-0.02em;margin-bottom:8px;color:#FFFFFF">Access Denied by Security Policy</h2>
+    <div style="font-family:var(--mono);font-size:12px;color:#F87171;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);padding:12px 14px;border-radius:8px;margin-bottom:18px;text-align:left;line-height:1.6">
+      <div style="font-weight:600">[CHECKMATE ZERO-TRUST KILLSWITCH ENGAGED]</div>
+      <div style="color:#9CA3AF">Workstation Actor: <span id="lockout-actor" style="color:#FFFFFF">dev_suhas</span></div>
+      <div style="color:#9CA3AF">Organization: <span id="lockout-org" style="color:#FFFFFF">Silica Technologies</span></div>
+      <div style="color:#9CA3AF">Enforcement: <span style="color:#F87171">RFC 7662 OAuth 2.0 Introspection Revoked</span></div>
+      <div style="color:#9CA3AF">Payload Status: <span style="color:#F87171">Verilog RTL & Synthesis Models Sealed</span></div>
+    </div>
+    <p style="font-size:13px;color:#9CA3AF;line-height:1.5;margin-bottom:24px">Central SecOps has quarantined this workstation. All requests to access proprietary EDA IP, synthesizers, and tapeout blueprints are forbidden.</p>
+    <div style="display:flex;gap:12px;justify-content:center">
+      <button class="btn primary" onclick="closeLockoutModal(); go('security')" style="background:#EF4444;border-color:#DC2626">Open SecOps Control Deck →</button>
+      <button class="btn" onclick="closeLockoutModal()">Dismiss</button>
+    </div>
+  </div>
+</div>
 
 <script src="data/transcript.js"></script>
 <script src="app.js?v=2.2"></script>

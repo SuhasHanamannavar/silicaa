@@ -17,8 +17,14 @@ import urllib.request
 from typing import Any, Dict, Optional, Tuple
 
 
-def load_dotenv(dotenv_path: Optional[str] = None) -> None:
+_DOTENV_LOADED = False
+
+def load_dotenv(dotenv_path: Optional[str] = None, force: bool = False) -> None:
     """Load configuration from .env file into os.environ without overwriting existing variables."""
+    global _DOTENV_LOADED
+    if _DOTENV_LOADED and not force:
+        return
+
     candidates = []
     if dotenv_path:
         candidates.append(Path(dotenv_path))
@@ -41,6 +47,7 @@ def load_dotenv(dotenv_path: Optional[str] = None) -> None:
                         val = val.strip().strip("'\"")
                         if key not in os.environ:
                             os.environ[key] = val
+                _DOTENV_LOADED = True
                 break
             except Exception:
                 pass
@@ -59,7 +66,6 @@ def get_oauth2_config() -> Dict[str, str]:
     - OAUTH2_CLIENT_ID: Client identifier
     - OAUTH2_CLIENT_SECRET: Client secret key
     """
-    load_dotenv()
     return {
         "introspection_endpoint": os.environ.get("OAUTH2_INTROSPECTION_ENDPOINT", "").strip(),
         "client_id": os.environ.get("OAUTH2_CLIENT_ID", "").strip(),
@@ -90,26 +96,27 @@ def validate_token(token: str = "developer", timeout: float = 3.0) -> Tuple[bool
     client_id = config["client_id"]
     client_secret = config["client_secret"]
 
+    # Fast local revocation killswitch check (air-gap / offline defense)
+    local_state_dir = os.environ.get("TRACK4_STATE_DIR", "state")
+    state_file = Path(local_state_dir) / "state.json"
+    if state_file.is_file():
+        try:
+            with open(state_file, "r", encoding="utf-8") as f:
+                state = json.load(f)
+                disabled = state.get("disabled", [])
+                if token in disabled:
+                    return (False, {
+                        "active": False,
+                        "decision": "DENY",
+                        "error": f"Token/actor '{token}' is revoked in local state.",
+                        "sub": token,
+                        "mode": "local_fallback" if not endpoint else "local_quarantine",
+                    })
+        except Exception:
+            pass
+
     # Local development fallback when no introspection endpoint is configured
     if not endpoint:
-        local_state_dir = os.environ.get("TRACK4_STATE_DIR", "state")
-        state_file = Path(local_state_dir) / "state.json"
-        if state_file.is_file():
-            try:
-                with open(state_file, "r", encoding="utf-8") as f:
-                    state = json.load(f)
-                    disabled = state.get("disabled", [])
-                    if token in disabled:
-                        return (False, {
-                            "active": False,
-                            "decision": "DENY",
-                            "error": f"Token/actor '{token}' is revoked in local state.",
-                            "sub": token,
-                            "mode": "local_fallback",
-                        })
-            except Exception:
-                pass
-
         return (True, {
             "active": True,
             "decision": "ALLOW",
