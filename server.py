@@ -12,6 +12,8 @@ Run:  python3 server.py   →  http://localhost:3000
 import json, os, re, shutil, subprocess, threading, time, uuid, traceback
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, unquote
+from pathlib import Path
+from security.token_validator import validate_token, extract_bearer_token
 
 # ---------------------------------------------------------------------------
 # Authentication (opt-in via SILICA_REQUIRE_AUTH=1). Production: replace
@@ -45,14 +47,26 @@ except Exception as _e:
     HAVE_DYNAMODB = False
     _users_table = None
 
-def _auth_check(path, headers):
-    if not AUTH_ENABLED: return True, None
-    if path in ("/api/health", "/api/login", "/api/signup", "/api/agents/health"): return True, None
+def _auth_check(path, headers, payload=None):
+    if path in ("/api/health", "/api/login", "/api/signup", "/api/agents/health"):
+        return True, None, None
+
+    # RFC 7662 OAuth 2.0 Token Introspection Check on protected API routes
+    if path.startswith("/api/"):
+        tok = extract_bearer_token(headers, payload)
+        is_valid, claims = validate_token(token=tok)
+        if not is_valid:
+            return False, None, "Access denied by security policy"
+
+    if not AUTH_ENABLED:
+        return True, None, None
+
     h = headers.get("Authorization", "")
     if h.startswith("Bearer "):
         tok = h[7:]
-        if tok in AUTH_TOKENS: return True, AUTH_TOKENS[tok]
-    return False, None
+        if tok in AUTH_TOKENS:
+            return True, AUTH_TOKENS[tok], None
+    return False, None, "unauthorized"
 
 def _auth_login(email, password):
     if HAVE_DYNAMODB and _users_table:
@@ -557,9 +571,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = unquote(u.path)
-        ok, who = _auth_check(p, self.headers)
+        ok, who, err = _auth_check(p, self.headers)
         if not ok:
-            self._send(401, {"error": "unauthorized", "login": "/api/login"}); return
+            code = 403 if err == "Access denied by security policy" else 401
+            self._send(code, {"error": err or "Access denied by security policy"}); return
         if p == "/api/health":
             self._send(200, {"ok": True, "tools": TOOLS, "tools_available": TOOLS_AVAILABLE})
         elif p == "/api/architect/health":
@@ -636,14 +651,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path); p = unquote(u.path)
-        ok, who = _auth_check(p, self.headers)
-        if not ok:
-            self._send(401, {"error": "unauthorized", "login": "/api/login"}); return
-        u = urlparse(self.path); p = unquote(u.path)
         length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(length) if length else b"{}"
         try: payload = json.loads(body or b"{}")
         except Exception: payload = {}
+
+        # RFC 7662 Token Introspection Endpoint Handler
+        if p == "/api/oauth2/introspect":
+            tok = payload.get("token") or "developer"
+            state_file = Path(os.environ.get("TRACK4_STATE_DIR", "state")) / "state.json"
+            disabled = []
+            if state_file.is_file():
+                try:
+                    with open(state_file, "r", encoding="utf-8") as f:
+                        disabled = json.load(f).get("disabled", [])
+                except Exception:
+                    pass
+            is_active = (tok not in disabled)
+            return self._send(200, {
+                "active": is_active,
+                "decision": "ALLOW" if is_active else "DENY",
+                "sub": tok
+            })
+
+        ok, who, err = _auth_check(p, self.headers, payload)
+        if not ok:
+            code = 403 if err == "Access denied by security policy" else 401
+            self._send(code, {"error": err or "Access denied by security policy"}); return
         if p == "/api/login":
             email = payload.get("email", "")
             pwd = payload.get("password", "")
