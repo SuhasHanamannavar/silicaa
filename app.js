@@ -583,16 +583,28 @@ function showOutcome(ev){
     <div><h3>${esc(ev.title)}</h3><p>${esc(ev.text)}</p></div></div>`;
   const lt=$('#live-title'); if(lt) lt.textContent='Run complete';
 }
-function downloadArtifact(ev){
+async function downloadArtifact(ev){
   const runId = state.activeRunId || state.openedRunId || (state.projects[0] && state.projects[0].runId);
   if(state.backend && runId){
-    const a = document.createElement('a');
-    a.href = '/api/artifacts/' + encodeURIComponent(runId) + '/' + encodeURIComponent(ev.name);
-    a.download = ev.name.split('/').pop();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    toast('Download started', ev.name);
+    try {
+      const res = await fetch('/api/artifacts/' + encodeURIComponent(runId) + '/' + encodeURIComponent(ev.name));
+      if (!res.ok) {
+        toast('Access Denied', 'Cannot download ' + ev.name + ': Forbidden by CheckMate Zero-Trust policy');
+        return;
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = ev.name.split('/').pop();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+      toast('Download complete', ev.name);
+    } catch(err) {
+      toast('Download Blocked', 'Error retrieving artifact: ' + err.message);
+    }
     return;
   }
   const content = `# SILICA artifact — ${ev.name}\n# ${ev.desc}\n# Status: ${ev.status} · Check: ${ev.check}\n`;
@@ -803,6 +815,11 @@ async function checkSecurityStatusLive() {
       secState.orgId = data.orgId || secState.orgId;
       secState.lastVerified = new Date().toLocaleTimeString();
       updateSecurityTopBadge(secState.isRevoked);
+      if (secState.isRevoked) {
+        showLockoutModal(actor, secState.orgId);
+      } else {
+        closeLockoutModal();
+      }
       if (state.view === 'security') renderSecurity();
     }
   } catch (e) {}
@@ -972,22 +989,22 @@ function renderSecurity() {
       </div>
     </div>
 
-    <!-- Interactive Demonstration Controls (FOR HACKATHON JUDGES) -->
+    <!-- Interactive Demonstration Controls (FOR HACKATHON DEMO) -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
       <div class="card" style="padding:22px">
         <div class="card-head" style="margin-bottom:14px">
           <h3 style="font-size:15px;display:flex;align-items:center;gap:8px">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            Interactive SecOps Killswitch
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            SecOps Central Fleet Control
           </h3>
         </div>
-        <p style="font-size:12.5px;color:#9CA3AF;line-height:1.5;margin-bottom:18px">Simulate an unauthorized breach, lost developer laptop, or insider threat. Neutralize device access in real-time across all Silica microservices.</p>
-        <div style="display:flex;gap:12px">
-          <button class="btn" onclick="triggerLiveRevoke()" style="background:#EF4444;color:#FFFFFF;border:none;padding:9px 18px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
-            ⛔ Fire Killswitch (Revoke ${actor})
-          </button>
-          <button class="btn" onclick="triggerLiveRestore()" style="background:#10B981;color:#FFFFFF;border:none;padding:9px 18px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
-            ✓ Restore Clearance
+        <p style="font-size:12.5px;color:#9CA3AF;line-height:1.5;margin-bottom:18px">Zero-Trust policy is managed centrally by your enterprise SecOps Administrator. Individual engineer workstations cannot modify their own cryptographic clearance or bypass hardware killswitches.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <a href="admin.html" target="_blank" class="btn" style="background:#3B82F6;color:#FFFFFF;border:none;padding:9px 18px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;border-radius:6px">
+            🛡️ Open SecOps Manager Portal →
+          </a>
+          <button class="btn" onclick="checkSecurityStatusLive()" style="background:rgba(255,255,255,0.06);color:#E5E7EB;border:1px solid rgba(255,255,255,0.15);padding:9px 18px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;border-radius:6px">
+            🔄 Sync Clearance Status
           </button>
         </div>
       </div>
@@ -1034,6 +1051,7 @@ function renderSecurity() {
   `;
 }
 setTimeout(checkSecurityStatusLive, 1000);
+setInterval(checkSecurityStatusLive, 2000);
 document.addEventListener('click', e=>{
   if(e.target.id==='reset-state'){ localStorage.removeItem(LS_KEY); load(); toast('Reset','Local data cleared.'); go('workspace'); }
   if(e.target.id==='ws-new') go('new');

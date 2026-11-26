@@ -49,7 +49,8 @@ except Exception as _e:
 
 def _auth_check(path, headers, payload=None):
     if path in ("/api/health", "/api/login", "/api/signup", "/api/agents/health",
-                "/api/security/revoke", "/api/security/restore", "/api/security/status"):
+                "/api/security/revoke", "/api/security/restore", "/api/security/status",
+                "/api/fleet", "/api/fleet/revoke", "/api/fleet/restore"):
         return True, None, None
 
     # RFC 7662 OAuth 2.0 Token Introspection Check on protected API routes
@@ -710,6 +711,57 @@ class Handler(BaseHTTPRequestHandler):
                 "decision": "ALLOW" if is_valid else "REVOKED",
                 "details": claims
             })
+        elif p == "/api/fleet":
+            from security.token_validator import get_oauth2_config
+            cfg = get_oauth2_config()
+            endpoint = cfg.get("introspection_endpoint") or "https://checkmate-guard.vercel.app/api/sync"
+            org_id = cfg.get("client_id") or "silicatech_c8d665"
+            api_key = cfg.get("client_secret") or "chk_live_silicatech_5515d94b07e93ac2c61c632b"
+
+            fleet_data = {}
+            try:
+                url = f"{endpoint}?org={urllib.parse.quote(org_id)}"
+                req = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key}", "X-CheckMate-Key": api_key})
+                with urllib.request.urlopen(req, timeout=3.5) as resp:
+                    fleet_data = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                pass
+
+            state_file = Path(os.environ.get("TRACK4_STATE_DIR", "state")) / "state.json"
+            local_disabled = []
+            if state_file.is_file():
+                try:
+                    local_disabled = json.load(open(state_file, "r", encoding="utf-8")).get("disabled", [])
+                except Exception:
+                    pass
+
+            devs = fleet_data.get("developers", {})
+            if "dev_suhas" not in devs:
+                devs["dev_suhas"] = {
+                    "name": "Suhas Hanamannavar",
+                    "email": "suhas@silica.internal",
+                    "role": "Lead Silicon Architect",
+                    "device": "Suhas Workstation (Windows 11)",
+                    "isEnrolled": True,
+                    "isRevoked": "dev_suhas" in local_disabled,
+                    "lastActive": "Just now"
+                }
+
+            for dev_id, dev_info in devs.items():
+                if dev_id in local_disabled:
+                    dev_info["isRevoked"] = True
+
+            return self._send(200, {
+                "status": "ok",
+                "orgId": org_id,
+                "companyName": fleet_data.get("companyName", "Silica Technologies"),
+                "manager": fleet_data.get("manager", {"name": "Security Operations Lead", "email": "manager@silica.com"}),
+                "apiKey": api_key,
+                "developers": devs,
+                "events": fleet_data.get("events", [
+                    {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "actor": "dev_suhas", "asset": "silicon_core_codebase", "decision": "ALLOW", "rule": "rfc7662_introspection_verified"}
+                ])
+            })
         else:
             self._static(p)
 
@@ -755,7 +807,7 @@ class Handler(BaseHTTPRequestHandler):
         if not ok:
             code = 403 if err == "Access denied by security policy" else 401
             self._send(code, {"error": err or "Access denied by security policy"}); return
-        if p == "/api/security/revoke":
+        if p in ("/api/security/revoke", "/api/fleet/revoke"):
             actor = payload.get("actor") or "dev_suhas"
             res = checkmate_call("revoke", actor)
             # Sync local state
@@ -771,7 +823,7 @@ class Handler(BaseHTTPRequestHandler):
             st_file.write_text(json.dumps(st), encoding="utf-8")
             return self._send(200, {"ok": True, "actor": actor, "isRevoked": True, "decision": "REVOKED", "raw": res})
 
-        elif p == "/api/security/restore":
+        elif p in ("/api/security/restore", "/api/fleet/restore"):
             actor = payload.get("actor") or "dev_suhas"
             res = checkmate_call("restore", actor)
             # Clear from local state

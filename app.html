@@ -139,9 +139,9 @@
       <div style="color:#9CA3AF">Payload Status: <span style="color:#F87171">Verilog RTL & Synthesis Models Sealed</span></div>
     </div>
     <p style="font-size:13px;color:#9CA3AF;line-height:1.5;margin-bottom:24px">Central SecOps has quarantined this workstation. All requests to access proprietary EDA IP, synthesizers, and tapeout blueprints are forbidden.</p>
-    <div style="display:flex;gap:12px;justify-content:center">
-      <button class="btn primary" onclick="closeLockoutModal(); go('security')" style="background:#EF4444;border-color:#DC2626">Open SecOps Control Deck →</button>
-      <button class="btn" onclick="closeLockoutModal()">Dismiss</button>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn" onclick="checkSecurityStatusLive()" style="background:#10B981;color:#FFFFFF;border:none;padding:10px 18px;font-weight:600;font-size:12.5px;cursor:pointer;border-radius:6px">🔄 Re-Check Clearance Status</button>
+      <a href="admin.html" target="_blank" class="btn" style="background:rgba(255,255,255,0.08);color:#FFFFFF;border:1px solid rgba(255,255,255,0.2);padding:10px 18px;font-weight:600;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border-radius:6px">🛡️ Open SecOps Portal →</a>
     </div>
   </div>
 </div>

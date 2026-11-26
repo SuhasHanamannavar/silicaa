@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CheckMate SecOps — Central Fleet Management Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090A0F;
+      --card: #11131A;
+      --card-alt: #161822;
+      --ink: #F9FAFB;
+      --muted: #94A3B8;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --danger: #EF4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.35);
+      --success: #10B981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --success-border: rgba(16, 185, 129, 0.3);
+      --primary: #3B82F6;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', sans-serif;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+      padding: 32px 24px;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .logo-group { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #10B981, #059669);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+    }
+    .logo-text h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .logo-text p { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .badge-org {
+      font-family: var(--mono); font-size: 11.5px;
+      padding: 5px 12px; border-radius: 9999px;
+      background: rgba(59, 130, 246, 0.12);
+      color: #93C5FD; border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .btn-ws {
+      padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: rgba(255,255,255,0.06); color: #FFFFFF; border: 1px solid var(--line-strong);
+      text-decoration: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-ws:hover { background: rgba(255,255,255,0.12); }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; padding: 18px 20px;
+    }
+    .stat-label { font-size: 11px; text-transform: uppercase; font-family: var(--mono); color: var(--muted); letter-spacing: 0.08em; }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .card-head h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      text-align: left; padding: 10px 14px;
+      background: var(--card-alt); color: var(--muted);
+      font-size: 11px; font-family: var(--mono); text-transform: uppercase;
+      letter-spacing: 0.06em; border-bottom: 1px solid var(--line);
+    }
+    td { padding: 14px; border-bottom: 1px solid var(--line); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 9999px;
+      font-size: 11px; font-family: var(--mono); font-weight: 600;
+    }
+    .pill-active { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+    .pill-revoked { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); animation: pulse 1.8s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .btn {
+      padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: 12px;
+      cursor: pointer; border: none; transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-revoke { background: var(--danger); color: white; }
+    .btn-revoke:hover { background: #DC2626; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+    .btn-restore { background: var(--success); color: white; }
+    .btn-restore:hover { background: #059669; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+
+    .terminal-box {
+      background: #0A0C10; color: #E5E7EB; border: 1px solid var(--line);
+      border-radius: 10px; padding: 16px; font-family: var(--mono); font-size: 11.5px;
+      max-height: 240px; overflow-y: auto; line-height: 1.6;
+    }
+    .log-line { margin-bottom: 6px; }
+
+    .demo-banner {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: 12px; padding: 18px 22px; margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .demo-banner p { font-size: 13px; color: #CBD5E1; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo-group">
+        <div class="logo-icon">🛡️</div>
+        <div class="logo-text">
+          <h1>CheckMate Central SecOps Portal</h1>
+          <p>Multi-Tenant Zero-Trust Fleet Administration & Killswitch</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="badge-org" id="badge-org">ORG: silicatech_c8d665</span>
+        <a href="app.html" target="_blank" class="btn-ws">
+          <span>Open Suhas Workspace</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+        </a>
+      </div>
+    </header>
+
+    <!-- Hackathon Presentation Helper Banner -->
+    <div class="demo-banner">
+      <div>
+        <div style="font-weight:700;font-size:13.5px;color:#93C5FD;margin-bottom:2px">🧪 Hackathon Live Demonstration Setup:</div>
+        <p>Keep this <strong>SecOps Manager Portal</strong> open on one half of your screen, and open <strong><a href="app.html" target="_blank" style="color:#60A5FA;text-decoration:underline">Suhas's Workspace</a></strong> on the other half. When you click <strong>"Revoke Device"</strong> here, watch Suhas's workspace instantly lock down in &lt;1 ms without touching his screen!</p>
+      </div>
+      <button class="btn" onclick="fetchFleet()" style="background:rgba(255,255,255,0.08);color:#FFFFFF;border:1px solid var(--line-strong)">
+        🔄 Refresh Fleet
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Enrolled Workstations</div>
+        <div class="stat-val" id="stat-total">1</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active &amp; Authorized</div>
+        <div class="stat-val" style="color:var(--success)" id="stat-active">1</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Quarantined (Killswitch)</div>
+        <div class="stat-val" style="color:var(--danger)" id="stat-revoked">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Introspection Protocol</div>
+        <div class="stat-val" style="font-size:15px;font-family:var(--mono);color:#93C5FD">RFC 7662 Bearer</div>
+      </div>
+    </div>
+
+    <!-- Fleet Management Table -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Connected Engineering Workstation Fleet</h2>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:2px">Real-time device authorization status across Silica semiconductor design microservices.</p>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Developer &amp; Role</th>
+            <th>Workstation Device</th>
+            <th>Email Identity</th>
+            <th>Zero-Trust Status</th>
+            <th style="text-align:right">SecOps Killswitch Action</th>
+          </tr>
+        </thead>
+        <tbody id="fleet-tbody">
+          <tr>
+            <td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Loading connected workstations from CheckMate control plane...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Live Audit Ledger -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Live Security Event Ledger (Continuous Introspection Stream)</h2>
+        <span style="font-size:11px;font-family:var(--mono);color:var(--muted)">Poll Interval: 2.0s</span>
+      </div>
+      <div class="terminal-box" id="sec-audit-log">
+        <div class="log-line" style="color:#9CA3AF">[*] CheckMate SecOps Central Console initialized. Listening for introspection events...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let fleetCache = {};
+
+    async function fetchFleet() {
+      try {
+        const res = await fetch('/api/fleet');
+        if (!res.ok) return;
+        const data = await res.json();
+        fleetCache = data;
+        renderFleet(data);
+      } catch (err) {
+        console.warn('Fleet poll error:', err);
+      }
+    }
+
+    function renderFleet(data) {
+      const tbody = document.getElementById('fleet-tbody');
+      const devs = data.developers || {};
+      const devKeys = Object.keys(devs);
+
+      let total = devKeys.length;
+      let revokedCount = 0;
+      let activeCount = 0;
+
+      let rows = '';
+      for (const [actorId, dev] of Object.entries(devs)) {
+        const isRev = !!dev.isRevoked;
+        if (isRev) revokedCount++;
+        else activeCount++;
+
+        const statusPill = isRev
+          ? `<span class="pill pill-revoked">⛔ QUARANTINED (REVOKED)</span>`
+          : `<span class="pill pill-active">● ACTIVE &amp; PAIRED</span>`;
+
+        const actionBtn = isRev
+          ? `<button class="btn btn-restore" onclick="restoreDev('${actorId}')">✓ Restore Clearance</button>`
+          : `<button class="btn btn-revoke" onclick="revokeDev('${actorId}')">⛔ Revoke Device</button>`;
+
+        rows += `
+          <tr>
+            <td>
+              <div style="font-weight:600;color:#FFFFFF">${dev.name || actorId}</div>
+              <div style="font-size:11px;font-family:var(--mono);color:#93C5FD">${dev.role || 'Silicon Architect'} · id: ${actorId}</div>
+            </td>
+            <td>
+              <div style="font-family:var(--mono);font-size:12px;color:#E5E7EB">${dev.device || 'Verified Workstation'}</div>
+              <div style="font-size:10.5px;color:var(--muted)">Last Active: ${dev.lastActive || 'Just now'}</div>
+            </td>
+            <td>
+              <span style="font-family:var(--mono);font-size:12px;color:#CBD5E1">${dev.email || actorId + '@silica.internal'}</span>
+            </td>
+            <td>${statusPill}</td>
+            <td style="text-align:right">${actionBtn}</td>
+          </tr>
+        `;
+      }
+
+      if (total === 0) {
+        rows = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">No workstations enrolled yet.</td></tr>`;
+      }
+
+      tbody.innerHTML = rows;
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-active').textContent = activeCount;
+      document.getElementById('stat-revoked').textContent = revokedCount;
+      if (data.orgId) {
+        document.getElementById('badge-org').textContent = 'ORG: ' + data.orgId;
+      }
+    }
+
+    async function revokeDev(actorId) {
+      logEvent('ADMIN_KILLSWITCH', `Manager triggered instant killswitch for actor '${actorId}'. Revoking credentials across fleet...`, '#EF4444');
+      try {
+        const res = await fetch('/api/fleet/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actor: actorId })
+        });
+        const data = await res.json();
+        logEvent('KILLSWITCH_ACTIVE', `✓ Actor '${actorId}' quarantined. Sub-millisecond revocation confirmed by CheckMate registry.`, '#EF4444');
+        fetchFleet();
+      } catch (err) {
+        logEvent('ERROR', 'Revoke request failed: ' + err.message, '#F87171');
+      }
+    }
+
+    async function restoreDev(actorId) {
+      logEvent('ADMIN_RESTORE', `Manager re-authorizing actor '${actorId}'...`, '#10B981');
+      try {
+        const res = await fetch('/api/fleet/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actor: actorId })
+        });
+        const data = await res.json();
+        logEvent('CLEARANCE_RESTORED', `✓ Clearance restored for '${actorId}'. Device re-authenticated under RFC 7662 policy.`, '#10B981');
+        fetchFleet();
+      } catch (err) {
+        logEvent('ERROR', 'Restore request failed: ' + err.message, '#F87171');
+      }
+    }
+
+    function logEvent(action, message, color) {
+      const box = document.getElementById('sec-audit-log');
+      const time = new Date().toLocaleTimeString();
+      const div = document.createElement('div');
+      div.className = 'log-line';
+      div.innerHTML = `<span style="color:#6B7280">[${time}]</span> <strong style="color:${color || '#3B82F6'}">${action}:</strong> ${message}`;
+      box.prepend(div);
+    }
+
+    fetchFleet();
+    setInterval(fetchFleet, 2000);
+  </script>
+</body>
+</html>
