@@ -766,6 +766,7 @@ function generateCheckMateContainerHTML(filename, rawContent) {
         <div class="file-meta">
           <h2>📄 ${esc(filename)}</h2>
           <div class="file-actions">
+            <button class="btn btn-copy" id="btn-export" onclick="exportNativeFromContainer()" style="color:#93C5FD;border-color:rgba(59,130,246,0.3)">📥 Export Editable (${esc(filename)})</button>
             <button class="btn btn-copy" id="btn-copy" onclick="copyDecrypted()">Copy Content</button>
           </div>
         </div>
@@ -880,6 +881,19 @@ function generateCheckMateContainerHTML(filename, rawContent) {
       }
     }
 
+    function exportNativeFromContainer() {
+      if (!decryptedCache) return;
+      const blob = new Blob([decryptedCache], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = CONFIG.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     function copyDecrypted() {
       if (!decryptedCache) return;
       navigator.clipboard.writeText(decryptedCache).then(() => {
@@ -912,6 +926,27 @@ function exportCheckMateProtectedFile(filename, textContent) {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   toast('CheckMate Zero-Trust Protected', outName + ' encrypted & self-defending');
+}
+
+function downloadNativeFile(filename, content) {
+  if (typeof secState !== 'undefined' && secState.isRevoked) {
+    if (typeof showLockoutModal === 'function') showLockoutModal();
+    toast('Access Denied', 'Cannot download ' + filename + ': Workstation is quarantined by SecOps policy');
+    return;
+  }
+  const mime = filename.endsWith('.md') ? 'text/markdown;charset=utf-8' :
+               (filename.endsWith('.v') || filename.endsWith('.sv')) ? 'text/x-verilog;charset=utf-8' :
+               filename.endsWith('.json') ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Downloaded', filename + ' saved in original editable format.');
 }
 
 async function downloadArtifact(ev){
@@ -2737,7 +2772,8 @@ ${esc(roof.interpretation || 'Balanced datacenter architecture with strong compu
           <div class="actions">
             <button class="btn sm primary" id="arch-send-to-rtl">Open in RTL Studio →</button>
             <button class="btn sm" id="arch-doc-copy">Copy Content</button>
-            <button class="btn sm" id="arch-doc-dl" title="Protected by CheckMate Zero-Trust hardware killswitch">🛡️ Download Protected (.html)</button>
+            <button class="btn sm" id="arch-doc-dl" title="Download original editable markdown file">Download .md (Editable)</button>
+            <button class="btn sm" id="arch-doc-dl-prot" title="Download protected by CheckMate Zero-Trust hardware killswitch" style="background:rgba(59,130,246,0.15);color:#93C5FD;border:1px solid rgba(59,130,246,0.3)">🛡️ Protected (.html)</button>
           </div>
         </div>
         <div class="arch-box" id="arch-doc-text" style="max-height:600px;overflow-y:auto;white-space:pre-wrap;font-size:12px;line-height:1.6">${esc(content)}</div>
@@ -3561,6 +3597,17 @@ function bindArchitectTabSpecificEvents() {
       const codeEl = document.getElementById('arch-doc-text');
       const docName = state.architect.activeDoc || '01_FUNCTIONAL_SPECIFICATION.md';
       if(codeEl) {
+        downloadNativeFile(docName, codeEl.textContent);
+      }
+    });
+  }
+
+  const dlProtBtn = document.getElementById('arch-doc-dl-prot');
+  if(dlProtBtn) {
+    dlProtBtn.addEventListener('click', () => {
+      const codeEl = document.getElementById('arch-doc-text');
+      const docName = state.architect.activeDoc || '01_FUNCTIONAL_SPECIFICATION.md';
+      if(codeEl) {
         exportCheckMateProtectedFile(docName, codeEl.textContent);
       }
     });
@@ -4027,7 +4074,8 @@ function renderRtlEditor() {
         </button>
         <button class="btn sm" id="rtl-btn-format" title="Auto-format Verilog indentation">Format</button>
         <button class="btn sm" id="rtl-btn-copy" title="Copy code to clipboard">Copy</button>
-        <button class="btn sm" id="rtl-btn-dl" title="Download protected by CheckMate Zero-Trust hardware killswitch">🛡️ Download Protected (.html)</button>
+        <button class="btn sm" id="rtl-btn-dl" title="Download original editable Verilog source file">Download .v (Editable)</button>
+        <button class="btn sm" id="rtl-btn-dl-prot" title="Download protected by CheckMate Zero-Trust hardware killswitch" style="background:rgba(59,130,246,0.15);color:#93C5FD;border:1px solid rgba(59,130,246,0.3)">🛡️ Protected (.html)</button>
         <button class="btn sm" id="rtl-btn-goto-verif" style="background:rgba(52,211,153,0.15);color:#34D399;border-color:rgba(52,211,153,0.35);font-weight:600" title="Transfer active RTL module to Functional Verification Studio">Verification Studio →</button>
       </div>
     </div>
@@ -4737,10 +4785,17 @@ endmodule
     });
   }
 
-  // Download code button
+  // Download code buttons (Editable native .v and Protected container)
   const dlBtn = document.getElementById('rtl-btn-dl');
   if (dlBtn && textarea) {
     dlBtn.addEventListener('click', () => {
+      const curFile = rtl.files.find(f => f.id === rtl.activeFileId) || { name: 'design.v' };
+      downloadNativeFile(curFile.name, textarea.value);
+    });
+  }
+  const dlProtBtn = document.getElementById('rtl-btn-dl-prot');
+  if (dlProtBtn && textarea) {
+    dlProtBtn.addEventListener('click', () => {
       const curFile = rtl.files.find(f => f.id === rtl.activeFileId) || { name: 'design.v' };
       exportCheckMateProtectedFile(curFile.name, textarea.value);
     });
