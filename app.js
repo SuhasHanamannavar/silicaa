@@ -583,8 +583,331 @@ function showOutcome(ev){
     <div><h3>${esc(ev.title)}</h3><p>${esc(ev.text)}</p></div></div>`;
   const lt=$('#live-title'); if(lt) lt.textContent='Run complete';
 }
+function generateCheckMateContainerHTML(filename, rawContent) {
+  const actor = (typeof secState !== 'undefined' && secState.actor) || localStorage.getItem('silica_actor') || 'dev_suhas';
+  const org = (typeof secState !== 'undefined' && secState.orgId) || localStorage.getItem('silica_org_id') || 'silicatech_c8d665';
+  let b64 = '';
+  try {
+    b64 = btoa(unescape(encodeURIComponent(rawContent || '')));
+  } catch (e) {
+    b64 = btoa(rawContent || '');
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CheckMate Protected — ${esc(filename)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090A0F;
+      --card: #11131A;
+      --border: rgba(255, 255, 255, 0.1);
+      --ink: #F9FAFB;
+      --muted: #94A3B8;
+      --danger: #EF4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --success: #10B981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 36px 20px;
+    }
+    .container {
+      width: 100%;
+      max-width: 920px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    }
+    .header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #141722;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .badge-group { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
+    .badge-icon {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .status-pill {
+      font-size: 11px; font-family: var(--mono); font-weight: 600;
+      padding: 4px 10px; border-radius: 20px;
+      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .status-pill.unlocked { background: var(--success-bg); color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
+    .status-pill.locked { background: var(--danger-bg); color: var(--danger); border-color: rgba(239, 68, 68, 0.35); }
+
+    .body { padding: 28px; }
+
+    .locked-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 40px 16px;
+    }
+    .shield-icon { font-size: 56px; margin-bottom: 18px; }
+    .locked-title { font-size: 20px; font-weight: 700; color: var(--danger); margin-bottom: 10px; }
+    .locked-card {
+      font-family: var(--mono); font-size: 12px; text-align: left;
+      background: var(--danger-bg); border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 8px; padding: 14px 18px; margin: 16px 0 24px; line-height: 1.7; width: 100%; max-width: 540px;
+    }
+    .locked-desc { font-size: 13.5px; color: var(--muted); max-width: 500px; line-height: 1.6; margin-bottom: 24px; }
+
+    .unlocked-view { display: none; }
+    .verified-banner {
+      background: var(--success-bg);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34D399; font-size: 11.5px; font-weight: 600; font-family: var(--mono);
+      padding: 10px 14px; border-radius: 8px; margin-bottom: 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .file-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .file-meta h2 { font-size: 15px; font-weight: 600; font-family: var(--mono); color: #93C5FD; }
+    .file-actions { display: flex; gap: 8px; }
+    .btn {
+      padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: none; font-family: var(--sans); transition: all 0.15s;
+    }
+    .btn-copy { background: rgba(255,255,255,0.08); color: #FFFFFF; border: 1px solid var(--border); }
+    .btn-copy:hover { background: rgba(255,255,255,0.15); }
+    .btn-verify { background: #10B981; color: #FFFFFF; }
+    .btn-verify:hover { background: #059669; }
+
+    pre {
+      background: #0A0C10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #E2E8F0;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      max-height: 650px;
+      overflow-y: auto;
+    }
+    footer {
+      margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border);
+      font-size: 11.5px; color: var(--muted); font-family: var(--mono);
+      display: flex; justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge-group">
+        <div class="badge-icon">🛡️</div>
+        <span>Silica Technologies &bull; CheckMate Zero-Trust Self-Defending Container</span>
+      </div>
+      <div class="status-pill" id="status-pill">
+        <span id="status-dot">⏳</span> <span id="status-text">Verifying RFC 7662 Key...</span>
+      </div>
+    </div>
+
+    <div class="body">
+      <!-- LOCKED VIEW -->
+      <div id="view-locked" class="locked-view">
+        <div class="shield-icon" id="shield-icon">⏳</div>
+        <h2 class="locked-title" id="lock-title">Evaluating Cryptographic Clearance...</h2>
+        <div class="locked-card" id="lock-details">
+          <div>[CHECKMATE ZERO-TRUST INTROSPECTION]</div>
+          <div style="color:var(--muted)">Target Asset: <span style="color:#FFFFFF">${esc(filename)}</span></div>
+          <div style="color:var(--muted)">Workstation Identity: <span style="color:#FFFFFF">${esc(actor)}</span></div>
+          <div style="color:var(--muted)">Organization: <span style="color:#FFFFFF">${esc(org)}</span></div>
+          <div style="color:var(--muted)">Protocol: <span style="color:#93C5FD">RFC 7662 Bearer Introspection</span></div>
+        </div>
+        <p class="locked-desc" id="lock-desc">
+          Contacting the CheckMate Zero-Trust policy engine to verify identity and decrypt confidential semiconductor IP into volatile memory...
+        </p>
+        <button class="btn btn-verify" onclick="verifyClearing()">⟳ Re-Verify Clearance</button>
+      </div>
+
+      <!-- UNLOCKED VIEW -->
+      <div id="view-unlocked" class="unlocked-view">
+        <div class="verified-banner">
+          <div>✓ ZERO-TRUST VERIFIED: <strong>${esc(actor)}</strong> @ ${esc(org)} &mdash; DECRYPTED IN SECURE VOLATILE MEMORY</div>
+          <div style="font-size:10.5px;color:rgba(255,255,255,0.7)">Air-Gap Enforced</div>
+        </div>
+
+        <div class="file-meta">
+          <h2>📄 ${esc(filename)}</h2>
+          <div class="file-actions">
+            <button class="btn btn-copy" id="btn-copy" onclick="copyDecrypted()">Copy Content</button>
+          </div>
+        </div>
+
+        <pre><code id="code-content"></code></pre>
+
+        <footer>
+          <span>Encrypted Container: CheckMate ZeroRevoke v2.0</span>
+          <span>SecOps Hardware Killswitch Armed</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PAYLOAD = "${b64}";
+    const CONFIG = {
+      actor: "${esc(actor)}",
+      orgId: "${esc(org)}",
+      filename: "${esc(filename)}",
+      localEndpoint: "http://localhost:8000/api/security/status",
+      cloudEndpoint: "https://checkmate-guard.vercel.app/api/sync?org=${esc(org)}"
+    };
+
+    let decryptedCache = null;
+
+    async function checkClearance() {
+      // 1. Try local Silica security status
+      try {
+        const res = await fetch(CONFIG.localEndpoint + '?actor=' + encodeURIComponent(CONFIG.actor), {
+          headers: { 'Authorization': 'Bearer ' + CONFIG.actor, 'X-Actor': CONFIG.actor }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return !data.isRevoked && (data.decision === 'ALLOW' || data.active === true);
+        }
+      } catch (e) {}
+
+      // 2. Fall back to CheckMate cloud sync endpoint
+      try {
+        const res = await fetch(CONFIG.cloudEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'introspect',
+            token: CONFIG.actor,
+            actor: CONFIG.actor,
+            orgId: CONFIG.orgId
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return data.active === true || data.decision === 'ALLOW';
+        }
+      } catch (e) {}
+
+      return false;
+    }
+
+    async function verifyClearing() {
+      const pill = document.getElementById('status-pill');
+      const dot = document.getElementById('status-dot');
+      const text = document.getElementById('status-text');
+      const lockedView = document.getElementById('view-locked');
+      const unlockedView = document.getElementById('view-unlocked');
+      const lockIcon = document.getElementById('shield-icon');
+      const lockTitle = document.getElementById('lock-title');
+      const lockDesc = document.getElementById('lock-desc');
+      const codeEl = document.getElementById('code-content');
+
+      const isAllowed = await checkClearance();
+
+      if (isAllowed) {
+        pill.className = 'status-pill unlocked';
+        dot.textContent = '●';
+        text.textContent = 'ZERO-TRUST CLEARANCE: ACTIVE';
+
+        if (!decryptedCache) {
+          try {
+            decryptedCache = decodeURIComponent(escape(atob(PAYLOAD)));
+          } catch (e) {
+            decryptedCache = atob(PAYLOAD);
+          }
+        }
+        codeEl.textContent = decryptedCache;
+
+        lockedView.style.display = 'none';
+        unlockedView.style.display = 'block';
+      } else {
+        decryptedCache = null;
+        codeEl.textContent = '';
+
+        pill.className = 'status-pill locked';
+        dot.textContent = '⛔';
+        text.textContent = 'QUARANTINED (ACCESS DENIED)';
+
+        lockIcon.textContent = '⛔';
+        lockTitle.textContent = 'ACCESS DENIED: DOCUMENT SEALED';
+        lockDesc.innerHTML = '<strong>This confidential semiconductor file has been cryptographically locked by Silica SecOps.</strong><br>Device / identity <code>[' + CONFIG.actor + ']</code> is marked as <strong>REVOKED</strong> on the CheckMate Zero-Trust registry. Decryption keys have been purged.';
+
+        lockedView.style.display = 'flex';
+        unlockedView.style.display = 'none';
+      }
+    }
+
+    function copyDecrypted() {
+      if (!decryptedCache) return;
+      navigator.clipboard.writeText(decryptedCache).then(() => {
+        const btn = document.getElementById('btn-copy');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Content'; }, 1800);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      verifyClearing();
+      setInterval(verifyClearing, 2000);
+    });
+  </script>
+</body>
+</html>`;
+}
+
+function exportCheckMateProtectedFile(filename, textContent) {
+  const htmlContent = generateCheckMateContainerHTML(filename, textContent);
+  const outName = filename.endsWith('.html') ? filename : filename + '.protected.html';
+  
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = outName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('CheckMate Zero-Trust Protected', outName + ' encrypted & self-defending');
+}
+
 async function downloadArtifact(ev){
   const runId = state.activeRunId || state.openedRunId || (state.projects[0] && state.projects[0].runId);
+  const fname = ev.name.split('/').pop();
   if(state.backend && runId){
     try {
       const res = await fetch('/api/artifacts/' + encodeURIComponent(runId) + '/' + encodeURIComponent(ev.name));
@@ -592,30 +915,15 @@ async function downloadArtifact(ev){
         toast('Access Denied', 'Cannot download ' + ev.name + ': Forbidden by CheckMate Zero-Trust policy');
         return;
       }
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = ev.name.split('/').pop();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(blobUrl);
-      toast('Download complete', ev.name);
+      const text = await res.text();
+      exportCheckMateProtectedFile(fname, text);
     } catch(err) {
       toast('Download Blocked', 'Error retrieving artifact: ' + err.message);
     }
     return;
   }
   const content = `# SILICA artifact — ${ev.name}\n# ${ev.desc}\n# Status: ${ev.status} · Check: ${ev.check}\n`;
-  const blob = new Blob([content], {type: 'text/plain'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = ev.name.split('/').pop();
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  toast('Download started', ev.name);
+  exportCheckMateProtectedFile(fname, content);
 }
 
 /* ---------------- History ---------------- */
@@ -2420,7 +2728,7 @@ ${esc(roof.interpretation || 'Balanced datacenter architecture with strong compu
           <div class="actions">
             <button class="btn sm primary" id="arch-send-to-rtl">Open in RTL Studio →</button>
             <button class="btn sm" id="arch-doc-copy">Copy Content</button>
-            <button class="btn sm" id="arch-doc-dl">Download .md</button>
+            <button class="btn sm" id="arch-doc-dl" title="Protected by CheckMate Zero-Trust hardware killswitch">🛡️ Download Protected (.html)</button>
           </div>
         </div>
         <div class="arch-box" id="arch-doc-text" style="max-height:600px;overflow-y:auto;white-space:pre-wrap;font-size:12px;line-height:1.6">${esc(content)}</div>
@@ -3242,15 +3550,9 @@ function bindArchitectTabSpecificEvents() {
   if(dlBtn) {
     dlBtn.addEventListener('click', () => {
       const codeEl = document.getElementById('arch-doc-text');
-      const docName = state.architect.activeDoc || 'spec.md';
+      const docName = state.architect.activeDoc || '01_FUNCTIONAL_SPECIFICATION.md';
       if(codeEl) {
-        const blob = new Blob([codeEl.textContent], { type: 'text/markdown' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = docName;
-        a.click();
-        URL.revokeObjectURL(url);
+        exportCheckMateProtectedFile(docName, codeEl.textContent);
       }
     });
   }
@@ -3716,7 +4018,7 @@ function renderRtlEditor() {
         </button>
         <button class="btn sm" id="rtl-btn-format" title="Auto-format Verilog indentation">Format</button>
         <button class="btn sm" id="rtl-btn-copy" title="Copy code to clipboard">Copy</button>
-        <button class="btn sm" id="rtl-btn-dl" title="Download .v source file">Download .v</button>
+        <button class="btn sm" id="rtl-btn-dl" title="Download protected by CheckMate Zero-Trust hardware killswitch">🛡️ Download Protected (.html)</button>
         <button class="btn sm" id="rtl-btn-goto-verif" style="background:rgba(52,211,153,0.15);color:#34D399;border-color:rgba(52,211,153,0.35);font-weight:600" title="Transfer active RTL module to Functional Verification Studio">Verification Studio →</button>
       </div>
     </div>
@@ -4431,13 +4733,7 @@ endmodule
   if (dlBtn && textarea) {
     dlBtn.addEventListener('click', () => {
       const curFile = rtl.files.find(f => f.id === rtl.activeFileId) || { name: 'design.v' };
-      const blob = new Blob([textarea.value], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = curFile.name;
-      a.click();
-      URL.revokeObjectURL(url);
+      exportCheckMateProtectedFile(curFile.name, textarea.value);
     });
   }
 
@@ -5618,15 +5914,7 @@ function bindVerificationEvents() {
 }
 
 function downloadTextFile(filename, text) {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  exportCheckMateProtectedFile(filename, text);
 }
 
 

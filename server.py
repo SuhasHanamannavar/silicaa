@@ -11,7 +11,7 @@ Run:  python3 server.py   →  http://localhost:3000
 """
 import json, os, re, shutil, subprocess, threading, time, uuid, traceback
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, parse_qs
 from pathlib import Path
 from security.token_validator import validate_token, extract_bearer_token
 
@@ -695,11 +695,12 @@ class Handler(BaseHTTPRequestHandler):
                         with open(fp) as f: self._send(200, {"log": f.read()}); return
             self._send(404, {"error": "log not found"})
         elif p == "/api/security/status":
+            q_actor = parse_qs(u.query).get("actor", [None])[0]
             auth_h = self.headers.get("Authorization", "")
-            actor = self.headers.get("X-Actor") or "dev_suhas"
+            actor = q_actor or self.headers.get("X-Actor") or "dev_suhas"
             if auth_h.startswith("Bearer "):
                 tok = auth_h[7:].strip()
-                if tok: actor = tok
+                if tok and not q_actor: actor = tok
             is_valid, claims = validate_token(token=actor)
             return self._send(200, {
                 "ok": True,
