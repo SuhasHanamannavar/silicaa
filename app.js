@@ -786,6 +786,7 @@ function generateCheckMateContainerHTML(filename, rawContent) {
       actor: "${esc(actor)}",
       orgId: "${esc(org)}",
       filename: "${esc(filename)}",
+      apiKey: "chk_live_silicatech_5515d94b07e93ac2c61c632b",
       localEndpoint: "http://localhost:8000/api/security/status",
       cloudEndpoint: "https://checkmate-guard.vercel.app/api/sync?org=${esc(org)}"
     };
@@ -793,34 +794,42 @@ function generateCheckMateContainerHTML(filename, rawContent) {
     let decryptedCache = null;
 
     async function checkClearance() {
-      // 1. Try local Silica security status
+      // 1. Try local Silica security status (simple GET, no custom headers to avoid CORS preflight blocks)
       try {
-        const res = await fetch(CONFIG.localEndpoint + '?actor=' + encodeURIComponent(CONFIG.actor), {
-          headers: { 'Authorization': 'Bearer ' + CONFIG.actor, 'X-Actor': CONFIG.actor }
-        });
+        const res = await fetch(CONFIG.localEndpoint + '?actor=' + encodeURIComponent(CONFIG.actor) + '&_t=' + Date.now());
         if (res.ok) {
           const data = await res.json();
-          return !data.isRevoked && (data.decision === 'ALLOW' || data.active === true);
+          if (data && typeof data.isRevoked === 'boolean') {
+            return !data.isRevoked && (data.decision === 'ALLOW' || data.active === true);
+          }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('Local check note:', e);
+      }
 
-      // 2. Fall back to CheckMate cloud sync endpoint
+      // 2. Query CheckMate cloud sync endpoint
       try {
         const res = await fetch(CONFIG.cloudEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CheckMate-Key': CONFIG.apiKey
+          },
           body: JSON.stringify({
             action: 'introspect',
             token: CONFIG.actor,
             actor: CONFIG.actor,
-            orgId: CONFIG.orgId
+            orgId: CONFIG.orgId,
+            apiKey: CONFIG.apiKey
           })
         });
         if (res.ok) {
           const data = await res.json();
           return data.active === true || data.decision === 'ALLOW';
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('Cloud check note:', e);
+      }
 
       return false;
     }
